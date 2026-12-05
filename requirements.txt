@@ -1,0 +1,7 @@
+numpy
+scipy
+opencv-python
+scikit-image
+pandas
+streamlit>=1.40
+streamlit-option-menu>=0.4.0

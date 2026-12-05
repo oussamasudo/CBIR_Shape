@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+
+# Votes de pertinence enregistrés par l'application locale.
+/feedback.sqlite3
+/feedback.sqlite3-*
+
+# Identifiants Streamlit locaux.
+/.streamlit/secrets.toml
