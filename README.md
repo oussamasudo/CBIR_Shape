@@ -143,8 +143,6 @@ Chaque image d’une classe comptant au moins deux exemples sert de requête à 
 | mAP | Moyenne des précisions moyennes calculées sur le classement complet |
 | Bull’s eye | Fraction des images de la bonne classe retrouvées dans les `2n` premières positions |
 
-Le rapport détaille les méthodes et analyse les résultats. [Consulter le rapport CBIR (PDF)](rapport_CBIR.pdf)
-
 ## Structure du projet
 
 | Fichier | Rôle |
@@ -162,6 +160,5 @@ Le rapport détaille les méthodes et analyse les résultats. [Consulter le rapp
 | `.streamlit/config.toml` | Configure le serveur local et les couleurs de l’interface. |
 | `requirements.txt` | Liste les bibliothèques Python nécessaires. |
 | `README.md` | Explique comment installer et utiliser le projet. |
-| `rapport_CBIR.pdf` | Présente les méthodes de traitement, les mesures d’évaluation et l’analyse des résultats. |
 | `.gitignore` | Indique à Git quels fichiers ignorer, comme la base de votes locale. |
 | `.gitattributes` | Indique à Git de traiter les images et les PDF comme des fichiers binaires. |
