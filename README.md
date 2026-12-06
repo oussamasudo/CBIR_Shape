@@ -1,22 +1,62 @@
-# CBIR Shape
+# 🖼️ CBIR Shape · Recherche d’images par la forme
 
-Recherche d'images par le contenu, uniquement à partir de la **forme** : 5 descripteurs de contour,
-5 descripteurs de squelette, recherche par distance au choix et évaluation des performances.
+**Retrouvez les silhouettes les plus proches d’une image en comparant leur contour, leur squelette ou les deux.**
 
-## Installation
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![OpenCV](https://img.shields.io/badge/OpenCV-5C3EE8?logo=opencv&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+
+CBIR Shape applique la recherche d’images par le contenu (*Content-Based Image Retrieval*, ou CBIR) à la collection `Formes/`. Le projet combine dix descripteurs visuels, trois distances et un retour de pertinence inspiré de Rocchio pour affiner le classement selon vos votes.
+
+## Sommaire
+
+- [Démarrage rapide](#démarrage-rapide)
+- [Fonctionnalités](#fonctionnalités)
+- [Architecture du projet](#architecture-du-projet)
+- [Descripteurs visuels](#descripteurs-visuels)
+- [Recherche par similarité](#recherche-par-similarité)
+- [Évaluation](#évaluation)
+- [Structure du projet](#structure-du-projet)
+
+## Démarrage rapide
+
+### Interface web
+
+Depuis la racine du projet, installez les dépendances et lancez Streamlit.
 
 ```powershell
 python -m pip install -r requirements.txt
+python -m streamlit run app.py
 ```
 
-Les images binaires sont dans `Formes/` (nom = `classe-numéro.jpg`, ex. `bat-2.jpg`).
+Ouvrez l’adresse indiquée dans le terminal. Dans **Recherche**, sélectionnez `bat-2.jpg` dans la base ou importez votre propre image, puis choisissez le vecteur, la distance et le nombre de résultats.
+
+### Terminal
+
+```powershell
+python main.py recherche bat-2.jpg --vecteur squelette --distance manhattan --top 5
+python main.py recherche apple-1.jpg --vecteur concat --distance euclidienne
+python main.py evaluer --top 5
+python main.py evaluer --top 5 --distance manhattan
+```
+
+La commande `recherche` accepte un nom de fichier dans `Formes/` ou un chemin vers une image. L’option `--vecteur` accepte `forme`, `squelette`, `concat` ou un descripteur, par exemple `fourier`. Sans `--distance`, la recherche utilise la distance euclidienne et l’évaluation teste les trois distances.
+
+## Fonctionnalités
+
+| Vue Streamlit | Ce que vous pouvez faire |
+|---|---|
+| **Recherche** | Visualiser l’image de départ, sa silhouette, son contour et son squelette. Classer les images similaires et voter sur leur pertinence. |
+| **Comparaison** | Comparer côte à côte les résultats des vecteurs `forme`, `squelette` et `concat` pour la même requête. |
+| **Évaluation** | Explorer les métriques globales, les courbes précision-rappel et la mAP par classe. |
 
 ## Architecture du projet
 
 Chaque flèche part du fichier qui utilise un module ou une donnée. Les flèches en pointillé correspondent aux aperçus dessinés dans l’interface web.
 
 ```mermaid
-flowchart TB
+flowchart LR
     subgraph interfaces[Interfaces]
         web["app.py<br/>Interface web Streamlit"]
         cli["main.py<br/>Interface terminal"]
@@ -58,11 +98,54 @@ flowchart TB
     class images,votes stockage;
 ```
 
-Lors de l’indexation, `retrieval.py` fait prétraiter chaque image de `Formes/` puis récupère ses deux familles de descripteurs. Une recherche suit les mêmes étapes pour l’image requête et utilise la distance sélectionnée pour la comparer à l’index.
+## Descripteurs visuels
 
-Dans l’interface web, un vote est envoyé à `feedback_store.py`. Au moment de recalculer les résultats, `app.py` récupère les avis de cette requête et les transmet à `retrieval.py` pour ajuster le classement.
+Chaque image est convertie en silhouette binaire par seuillage d’Otsu, puis nettoyée, recadrée et redimensionnée. Le squelette est extrait par amincissement de Zhang-Suen et élagage des petites branches.
 
-## Structure
+| Famille | Descripteur | Ce qu’il mesure | Dimension |
+|---|---|---|---:|
+| Forme | `hu` | Moments de Hu de la silhouette | 7 |
+| Forme | `fourier` | Composantes de Fourier du profil radial du contour | 16 |
+| Forme | `geom` | Géométrie globale, dont la circularité et l’allongement | 7 |
+| Forme | `cdist` | Distribution des distances du contour au centroïde | 16 |
+| Forme | `curv` | Distribution de la courbure locale du contour | 12 |
+| Squelette | `sk_topo` | Extrémités, jonctions, branches et longueurs | 7 |
+| Squelette | `sk_radial` | Distribution des distances du squelette au centroïde | 12 |
+| Squelette | `sk_width` | Épaisseur locale le long du squelette | 10 |
+| Squelette | `sk_ends` | Distribution des distances des extrémités au centroïde | 8 |
+| Squelette | `sk_hu` | Moments de Hu du squelette dilaté | 7 |
+
+Les cinq descripteurs de forme donnent un vecteur de **58 valeurs**, ceux du squelette en donnent **44**, et `concat` réunit les **102 valeurs**.
+
+## Recherche par similarité
+
+1. **Indexation**. Les images de `Formes/` sont prétraitées et leurs descripteurs sont calculés à la construction de l’index.
+2. **Normalisation**. Chaque composante est centrée et réduite à partir des statistiques de la base, puis limitée à ±5. Chaque bloc est pondéré par `1/√d`, où `d` est sa dimension, pour limiter l’influence de sa taille sur la distance.
+3. **Classement**. L’image requête suit le même traitement. Les résultats sont triés par distance croissante (euclidienne, Manhattan ou cosinus). Si la requête vient de la base, elle est exclue des résultats.
+
+### Retour de pertinence
+
+Dans la vue **Recherche**, les boutons 👍 et 👎 enregistrent votre avis pour chaque résultat dans `feedback.sqlite3`. Un second clic sur le même bouton retire le vote.
+
+Après chaque vote, une variante de Rocchio rapproche le vecteur initial de la requête de la moyenne des images jugées pertinentes et l’éloigne de celle des images écartées. Les résultats validés passent en tête. Les résultats écartés sont regroupés sous **Autres images évaluées**.
+
+## Évaluation
+
+Les images de `Formes/` suivent le format `classe-numéro.jpg`. Par exemple, `bat-2.jpg` appartient à la classe `bat`. L’évaluation utilise ces classes pour juger la pertinence des résultats.
+
+Chaque image d’une classe comptant au moins deux exemples sert de requête à tour de rôle selon le protocole *leave-one-out*. Les métriques principales excluent l’image requête. Le score Bull’s eye la compte dans sa fenêtre de `2n` résultats, où `n` est la taille de la classe.
+
+| Mesure | Ce qu’elle indique |
+|---|---|
+| Top-1 | Part des requêtes dont le premier résultat appartient à la bonne classe |
+| Précision@k | Part des `k` premiers résultats qui appartiennent à la bonne classe |
+| Rappel@k | Part des autres images de la bonne classe retrouvées parmi les `k` premiers résultats |
+| mAP | Moyenne des précisions moyennes calculées sur le classement complet |
+| Bull’s eye | Fraction des images de la bonne classe retrouvées dans les `2n` premières positions |
+
+Le rapport détaille les méthodes et analyse les résultats. [Consulter le rapport CBIR (PDF)](rapport_CBIR.pdf)
+
+## Structure du projet
 
 | Fichier | Rôle |
 |---|---|
@@ -82,38 +165,3 @@ Dans l’interface web, un vote est envoyé à `feedback_store.py`. Au moment de
 | `rapport_CBIR.pdf` | Présente les méthodes de traitement, les mesures d’évaluation et l’analyse des résultats. |
 | `.gitignore` | Indique à Git quels fichiers ignorer, comme la base de votes locale. |
 | `.gitattributes` | Indique à Git de traiter les images et les PDF comme des fichiers binaires. |
-
-## Terminal
-
-```powershell
-python main.py recherche bat-2.jpg --vecteur squelette --distance manhattan --top 5
-python main.py recherche apple-1.jpg --vecteur concat --distance euclidienne
-python main.py evaluer --top 5                      # trois distances
-python main.py evaluer --top 5 --distance manhattan
-```
-
-- `--vecteur` : `forme`, `squelette`, `concat`, ou un descripteur seul (`hu`, `fourier`, `sk_width`...).
-- `--distance` : `euclidienne`, `manhattan`, `cosinus`.
-- La requête peut être un nom dans `Formes/` ou un chemin d'image ; si elle appartient à la base, elle est exclue du classement.
-
-## Interface web
-
-```powershell
-python -m streamlit run app.py
-```
-
-Le menu dans la barre latérale gauche donne accès à trois vues. **Recherche** affiche la requête, la silhouette, le contour,
-le squelette et les résultats. **Comparaison** montre les résultats pour les trois vecteurs avec la même requête.
-**Évaluation** affiche les métriques, les courbes et la mAP par classe.
-
-Dans **Recherche**, les boutons sous chaque résultat permettent de signaler si l’image est pertinente pour la requête.
-Les avis sont enregistrés automatiquement dans `feedback.sqlite3`. Un deuxième clic sur le même pouce retire le vote.
-Le classement se met à jour après chaque vote. Une variante de Rocchio rapproche le vecteur de la requête de la
-moyenne des images jugées pertinentes et l’éloigne de celle des images jugées non pertinentes. Les images validées
-passent en tête et les images écartées restent accessibles dans **Autres images évaluées**.
-
-## Normalisation
-
-Chaque composante est centrée-réduite (statistiques de la base), écrêtée à ±5 et pondérée par 1/√dim de son descripteur,
-pour que chaque descripteur pèse autant dans une concaténation. L'index doit être recalculé si la base change
-(automatique au lancement).
