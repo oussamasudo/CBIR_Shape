@@ -15,11 +15,6 @@ Les images binaires sont dans `Formes/` (nom = `classe-numéro.jpg`, ex. `bat-2.
 
 Chaque flèche part du fichier qui utilise un module ou une donnée. Les flèches en pointillé correspondent aux aperçus dessinés dans l’interface web.
 
-![Architecture de CBIR Shape, des interfaces jusqu’au moteur de recherche, aux descripteurs et au stockage des votes](architecture-cbir.png)
-
-<details>
-<summary>Afficher la source du schéma Mermaid</summary>
-
 ```mermaid
 flowchart TB
     subgraph interfaces[Interfaces]
@@ -63,8 +58,6 @@ flowchart TB
     class images,votes stockage;
 ```
 
-</details>
-
 Lors de l’indexation, `retrieval.py` fait prétraiter chaque image de `Formes/` puis récupère ses deux familles de descripteurs. Une recherche suit les mêmes étapes pour l’image requête et utilise la distance sélectionnée pour la comparer à l’index.
 
 Dans l’interface web, un vote est envoyé à `feedback_store.py`. Au moment de recalculer les résultats, `app.py` récupère les avis de cette requête et les transmet à `retrieval.py` pour ajuster le classement.
@@ -73,19 +66,22 @@ Dans l’interface web, un vote est envoyé à `feedback_store.py`. Au moment de
 
 | Fichier | Rôle |
 |---|---|
-| `preprocessing.py` | Binarisation (Otsu), nettoyage, recadrage, mise à l'échelle |
-| `shape_descriptors.py` | 5 descripteurs de forme/contour : `hu`, `fourier`, `geom`, `cdist`, `curv` |
-| `skeletonization.py` | Squelette (Zhang-Suen + élagage) et 5 descripteurs : `sk_topo`, `sk_radial`, `sk_width`, `sk_ends`, `sk_hu` |
-| `retrieval.py` | Index, normalisation, vecteurs (`forme`, `squelette`, `concat`), distances, classement |
-| `evaluation.py` | Leave-one-out : Top-1, Précision@k, Rappel@k, mAP, Bull's eye, courbe rappel-précision |
-| `main.py` | Interface terminal |
-| `app.py` | Interface web Streamlit |
-| `feedback_store.py` | Lecture, mise à jour et retrait des votes par requête et par résultat |
-| `feedback.sqlite3` | Base SQLite locale créée au premier vote |
-| `Formes/` | Images à indexer et images disponibles comme requêtes |
-| `.streamlit/config.toml` | Configuration du serveur local et du thème de l’interface |
-| `requirements.txt` | Dépendances Python à installer |
-| `rapport_CBIR.pdf` | Prétraitements, descripteurs, distances, métriques et analyse des résultats |
+| `app.py` | Lance l’interface web Streamlit pour chercher des images, consulter les résultats et voter. |
+| `main.py` | Permet de lancer une recherche ou une évaluation depuis le terminal. |
+| `preprocessing.py` | Transforme l’image en silhouette noir et blanc (méthode d’Otsu), puis la nettoie, la recadre et la redimensionne. |
+| `shape_descriptors.py` | Calcule cinq descripteurs numériques de la forme et de son contour (`hu`, `fourier`, `geom`, `cdist`, `curv`). |
+| `skeletonization.py` | Extrait le squelette de la silhouette avec Zhang-Suen et élagage, puis calcule cinq descripteurs (`sk_topo`, `sk_radial`, `sk_width`, `sk_ends`, `sk_hu`). |
+| `retrieval.py` | Construit l’index des images, normalise leurs descripteurs et classe les résultats par similarité avec l’image recherchée. |
+| `evaluation.py` | Teste chaque image de la base à tour de rôle et mesure la qualité des résultats (Top-1, précision@k, rappel@k, mAP, Bull’s eye et courbe rappel-précision). |
+| `feedback_store.py` | Lit, enregistre et retire les votes associés à chaque requête et résultat. |
+| `feedback.sqlite3` | Contient les votes enregistrés. Cette base locale est créée au premier vote. |
+| `Formes/` | Contient les images à indexer, qui peuvent aussi servir d’images de départ pour une recherche. |
+| `.streamlit/config.toml` | Configure le serveur local et les couleurs de l’interface. |
+| `requirements.txt` | Liste les bibliothèques Python nécessaires. |
+| `README.md` | Explique comment installer et utiliser le projet. |
+| `rapport_CBIR.pdf` | Présente les méthodes de traitement, les mesures d’évaluation et l’analyse des résultats. |
+| `.gitignore` | Indique à Git quels fichiers ignorer, comme la base de votes locale. |
+| `.gitattributes` | Indique à Git de traiter les images et les PDF comme des fichiers binaires. |
 
 ## Terminal
 
